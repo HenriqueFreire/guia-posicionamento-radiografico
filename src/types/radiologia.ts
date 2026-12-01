@@ -20,6 +20,10 @@ export interface IncidenciaRadiografica {
   tamanhoChassi: string;
   gradeRecomendada: boolean;
   
+  // Parâmetros Operacionais Canônicos (Senac / Radiologia Brasil)
+  cmr: number; // Constante Miliamperimétrica Regional: 1.0 (Osso), 0.8 (Tecidos Moles), 0.05 (Ar/Tórax)
+  divisorMas: number; // Fator de Divisão do mAs: 1 (Não divide - ex: Tórax, Abdome), 2 (Divide por 2 - Bucky), 12 (Divide por 12 - Mesa direta)
+  
   // Posicionamento Técnico
   raioCentral: string;
   posicionamento: string;
@@ -43,4 +47,7 @@ export interface ParametrosCalculados {
   tempoS: number;
   usaGrade: boolean;
   formulaKv: string;
+  formulaMas?: string;
+  cmrUtilizado?: number;
+  regraMasDescricao?: string;
 }

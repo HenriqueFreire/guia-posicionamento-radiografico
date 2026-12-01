@@ -212,9 +212,9 @@ export const ModalImagemPosicionamento: React.FC<ModalImagemPosicionamentoProps>
             <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1.5">
               <div className="flex items-center gap-1.5 text-emerald-400 font-bold">
                 <CheckCircle2 size={14} />
-                <span>Critérios de Aceitação (Bontrager)</span>
+                <span>Critérios de Aceitação (Bontrager 10ª ed)</span>
               </div>
-              <p className="text-slate-300 leading-relaxed line-clamp-3">
+              <p className="text-slate-300 leading-relaxed max-h-36 overflow-y-auto pr-1">
                 {incidencia.criteriosBontrager}
               </p>
             </div>

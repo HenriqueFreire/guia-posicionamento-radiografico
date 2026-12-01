@@ -155,7 +155,7 @@ export const CardIncidencia: React.FC<CardIncidenciaProps> = ({
           {mostrarDetalhes && (
             <div className="space-y-2.5 p-3 rounded-xl bg-slate-900/80 border border-slate-800 text-xs mb-3 animate-in fade-in duration-200">
               <div>
-                <strong className="text-emerald-400 block mb-1">🔍 Critérios de Aceitação (Bontrager):</strong>
+                <strong className="text-emerald-400 block mb-1">🔍 Critérios de Aceitação (Bontrager 10ª ed):</strong>
                 <p className="text-slate-300 leading-relaxed">{incidencia.criteriosBontrager}</p>
               </div>
 
