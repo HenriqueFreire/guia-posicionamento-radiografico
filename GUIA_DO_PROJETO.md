@@ -10,7 +10,7 @@ O **Guia de Posicionamento Radiográfico & Espessômetro Digital** é uma aplica
 ### 💡 O Problema que Resolve:
 1. **Falta de Praticidade no Plantão:** Consultar livros pesados (ex.: Bontrager de 800+ páginas) durante o atendimento ou conferir tabelas de técnica impressas e desatualizadas é inviável na agilidade exigida pelo pronto-socorro.
 2. **Ambiente Hostil à Conexão (Efeito Bunker):** Salas de raios X possuem blindagens de chumbo e argamassa baritada que bloqueiam ou degradam sinais móveis (4G/5G). O aplicativo precisa funcionar **100% offline**.
-3. **Cálculo de Dose e Exposição Empírico:** Frequentemente os fatores de exposição são decididos "no olho", elevando a repetição de exames e a dose no paciente. O aplicativo oferece uma **Calculadora de Parâmetros Técnicos baseada no espessômetro ($kV = 2e + C$)** com compensações reais (grade Bucky, gesso, DFF).
+3. **Cálculo de Dose e Exposição Empírico:** Frequentemente os fatores de exposição são decididos "no olho", elevando a repetição de exames e a dose no paciente. O aplicativo oferece uma **Calculadora de Parâmetros Técnicos baseada no espessômetro ($kV = 2e + C$)** com compensação real de distância (+4 kV a cada 10 cm acima de 1 m), valores canônicos de mAs e critério de grade Bucky vs. mesa direta.
 
 ---
 
@@ -68,6 +68,10 @@ export interface IncidenciaRadiografica {
   tamanhoChassi: string; // Ex: "24×30 cm longitudinal"
   gradeRecomendada: boolean;
   
+  // Parâmetros Canônicos do Motor Senac
+  cmr: number; // 1.0 (Osso), 0.8 (Tecidos Moles/Abdome), 0.05 (Ar/Tórax)
+  divisorMas: number; // 1 (não divide), 2 (divide por 2), 12 (divide por 12)
+  
   // Técnica de Posicionamento
   raioCentral: {
     direcao: string;
@@ -77,8 +81,8 @@ export interface IncidenciaRadiografica {
   posicionamentoPaciente: string;
   posicionamentoEstrutura: string;
   
-  // Critérios Radiológicos Canônicos (Bontrager / Biasoli)
-  criteriosAceitacao: string[];
+  // Critérios Radiológicos Canônicos Exclusivos (Bontrager 10ª edição)
+  criteriosBontrager: string;
   
   // Biossegurança e Proteção Radiológica (RDC 611 / ALARA)
   cuidadosProtecao: string[];
@@ -91,23 +95,52 @@ export interface IncidenciaRadiografica {
 
 ---
 
-## ⚡ 5. Motor de Cálculo Radiográfico (Espessômetro Digital)
+## ⚡ 5. Motor de Cálculo Radiográfico (Espessômetro Digital — Padrão Senac / Radiologia Brasil)
 
-A lógica operacional implementa as fórmulas consagradas da física radiológica:
+A lógica operacional implementa o conjunto de fórmulas consagradas da formação técnica e rotina de exames no Brasil (Fórmulas de Charbonnier, CMR e Regra de Divisão da Gaveta Bucky extraída das aulas práticas do Senac):
 
-### 1. Tensão ($kV$ — Fórmula de Biagio):
-$$kV = (2 \times e) + C + \Delta_{gesso}$$
-* $e$: Espessura medida com espessômetro (em cm).
-* $C$: Constante do gerador de raios X (configurável pelo usuário; padrão $25$).
-* $\Delta_{gesso}$: $+4\text{ a }+6\text{ kV}$ se houver imobilização gessada úmida/seca.
+### 1. Tensão ($kV$ — Fórmula de Charbonnier com Compensação de Distância):
+$$kV = (2 \times e) + C + \Delta kV_{DFF}$$
+* $e$: Espessura medida com espessômetro (em cm) no ponto de incidência do raio central.
+* $C$: Constante do gerador de raios X (calibrável pelo usuário; faixa típica brasileira: $25$ a $35$, padrão $25$).
+* $\Delta kV_{DFF}$: **Compensação de Distância Foco-Filme (DFF)**:
+  * Para exames a $1{,}00\text{ m}$ ($100\text{ cm}$): $\Delta kV_{DFF} = 0\text{ kV}$.
+  * Para exames com **$DFF > 100\text{ cm}$**: acréscimo de **$+4\text{ kV}$ para cada $10\text{ cm}$ acima de $1\text{ m}$**.
+  * *Exemplo (Tórax PA a 180 cm):* $\Delta kV_{DFF} = \lfloor(180 - 100) / 10\rfloor \times 4 = 8 \times 4 = \mathbf{+32\text{ kV}}$.
 
-### 2. Carga ($mAs$ Dinâmico):
-$$mAs_{ajustado} = mAs_{base} \times \left[ 1 + (e - e_{media}) \times 0.10 \right] \times F_{gesso}$$
-* Ajuste de atenuação tecidual proporcional à espessura anatômica.
+### 2. Carga Base ($mAs_{\text{base}}$ pela CMR):
+$$mAs_{\text{base}} = kV \times CMR$$
+* **CMR (Constante Miliamperimétrica Regional)**:
+  * **Osso / Esqueleto:** $CMR = 1{,}0$ (MMSS, MMII, Coluna, Cabeça, Bacia, Gradil Costal).
+  * **Tecidos Moles / Abdômen / Pelve:** $CMR = 0{,}8$.
+  * **Ar / Tórax / Pulmões:** $CMR = 0{,}05$.
 
-### 3. Regra de Proteção e Seleção de Grade Antidifusora:
-* **Se $e \le 10\text{ cm}$ e $kV \le 60$**: Exame em mesa direta (**Sem Grade**), minimizando a dose no paciente (*ALARA*).
-* **Se $e > 10\text{ cm}$ ou $kV > 60$**: **Com Grade Bucky** obrigatória para absorver a radiação secundária gerada por espalhamento Compton.
+### 3. Regra de Atenuação e Divisão da Carga: "Dentro ou Fora do Bucky (Gaveta)":
+* **Fora do Bucky (Mesa Direta / Sem Grade — Extremidades):**
+  * Aplicado a Mão, Punho, Polegar, Antebraço, Cotovelo, Pé, Tornozelo, Perna.
+  * Regra: **Dividir diretamente por 12 ($\div 12$)** (equivalente ao desdobramento didático $(kV \div 3) \div 4$):
+    $$mAs = \frac{kV \times 1{,}0}{12}$$
+    *Exemplo da lousa:* Mão ($E=3\text{ cm}, C=35 \implies kV=41$) $\implies 41 \div 12 = \mathbf{3{,}41\text{ mAs}}$.
+* **Dentro do Bucky (Gaveta / Grade Antidifusora):**
+  * **Ossos (MMSS, MMII, Coluna, Crânio, Bacia):** **Divide por 2 ($\div 2$)**:
+    $$mAs = \frac{kV \times 1{,}0}{2}$$
+    *Exemplo da lousa:* Fêmur ($E=14\text{ cm}, C=35 \implies kV=63$) $\implies 63 \div 2 = \mathbf{31{,}5\text{ mAs}}$.
+  * **Tórax / Pulmões:** **Não divide**:
+    $$mAs = kV \times 0{,}05$$
+  * **Abdômen / Tecidos Moles:** **Não divide**:
+    $$mAs = kV \times 0{,}8$$
+    *Exemplo da lousa:* Abdome ($E=24\text{ cm}, C=35 \implies kV=83$) $\implies 83 \times 0{,}8 = \mathbf{66{,}4\text{ mAs}}$.
+
+### 4. Sugestão Operacional de Corrente ($mA$) e Tempo de Disparo ($t$):
+* **Tórax / Pulmões:** $300\text{ mA}$ (Foco Grosso / Anti-movimento cardíaco).
+* **Abdômen:** $200\text{ mA}$ (Foco Grosso).
+* **Ossos em Bucky:** $150\text{ mA}$ (Foco Grosso).
+* **Extremidades fora de Bucky:** $100\text{ mA}$ (Foco Fino / Máxima nitidez diagnóstica).
+* **Tempo de disparo:** $t = \frac{mAs}{mA}\text{ segundos}$.
+
+### 5. Boas Práticas, ALARA e RDC 611/2022:
+* Os cálculos fornecem uma estimativa didática inicial de referência. Em sistemas com tecnologia digital (**CR / DR**), o profissional técnico deve conferir o **Índice de Exposição (EI / DI)** e adequar os parâmetros às tabelas do Protocolo Operacional Padrão (POP) do serviço, em estrito cumprimento das normas da ANVISA (RDC 611/2022) e do princípio ALARA (*As Low As Reasonably Achievable*).
+
 
 ---
 
@@ -124,8 +157,7 @@ $$mAs_{ajustado} = mAs_{base} \times \left[ 1 + (e - e_{media}) \times 0.10 \rig
 
 ---
 
-## 📁 7. Estrutura de Diretórios Proposta
-
+## 📁 7. Estrutura de Diretórios
 ```text
 guia_de_posicionamento/
 ├── .github/
@@ -135,33 +167,33 @@ guia_de_posicionamento/
 │   ├── favicon.svg
 │   ├── icon-192.png            # Ícone PWA
 │   ├── icon-512.png            # Ícone PWA Splash
+│   ├── manifest.webmanifest    # Manifesto da PWA
+│   ├── mockups/                # Fotos e referências anatômicas
 │   └── robots.txt
 ├── src/
-│   ├── assets/                 # Imagens e diagramas anatômicos
+│   ├── assets/                 # Imagens vetoriais e complementares
 │   ├── components/
-│   │   ├── Header.tsx          # Barra de topo com busca, favoritos e seletor de tema
-│   │   ├── FiltrosBar.tsx      # Pílulas de filtro por região (MMSS, MMII, Bacia)
 │   │   ├── CardIncidencia.tsx  # Card visual de cada posicionamento
-│   │   ├── ModalCalculadora.tsx# Popup do Espessômetro Digital e kV/mAs
-│   │   └── DicaALARA.tsx       # Alertas de proteção radiológica
+│   │   ├── Header.tsx          # Barra de topo com busca, favoritos e seletor
+│   │   ├── HumanSilhouette.tsx # Mapa interativo da silhueta humana
+│   │   ├── ModalCalculadora.tsx# Espessômetro Digital (kV/mAs) com tabela BR
+│   │   └── ModalImagemPosicionamento.tsx # Lightbox de alta resolução
 │   ├── data/
-│   │   └── incidencias.ts      # Base tipada completa de todos os posicionamentos
-│   ├── hooks/
-│   │   ├── useCalculadora.ts   # Hook customizado com as fórmulas de física
-│   │   └── useFavoritos.ts     # Hook de persistência de exames favoritados
+│   │   └── incidencias.ts      # Base tipada completa dos 48 posicionamentos (Critérios Bontrager 10ª ed)
 │   ├── types/
 │   │   └── radiologia.ts       # Interfaces TypeScript estritas
 │   ├── utils/
-│   │   └── formatadores.ts     # Formatador de strings e números
-│   ├── App.tsx
-│   ├── index.css               # Diretivas do Tailwind CSS
-│   └── main.tsx
+│   │   └── assets.ts           # Resolução de caminhos com base no Vite
+│   ├── App.tsx                 # Componente principal com orquestração e filtros
+│   ├── index.css               # Diretivas do Tailwind CSS e tema escuro
+│   ├── main.tsx                # Ponto de entrada React 19
+│   └── vite-env.d.ts
 ├── flake.nix                   # Ambiente Nix reprodutível (Node 22, PNPM)
 ├── index.html                  # Ponto de entrada com meta tags PWA
 ├── package.json
 ├── tsconfig.json
 ├── tailwind.config.js
-└── vite.config.ts              # Configuração do Vite + vite-plugin-pwa
+└── vite.config.ts              # Configuração do Vite + vite-plugin-pwa (Workbox)
 ```
 
 ---
@@ -171,5 +203,6 @@ guia_de_posicionamento/
 O deploy ocorre automaticamente a cada `git push` na branch `main`:
 1. O GitHub Actions provisiona um runner Ubuntu.
 2. Instala dependências com cache rápido.
-3. Roda `npm run build` gerando a pasta otimizada `dist/`.
-4. Publica instantaneamente no endereço `https://henriquefreire.github.io/guia-posicionamento/`.
+3. Roda `pnpm run build` gerando a pasta otimizada `dist/`.
+4. Publica instantaneamente no endereço oficial:
+   👉 **`https://henriquefreire.github.io/guia-posicionamento-radiografico/`**

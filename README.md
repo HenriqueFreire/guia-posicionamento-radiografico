@@ -14,11 +14,12 @@ Aplicativo web progressivo (**PWA**) moderno, responsivo e 100% offline-first de
   * Clique nos **braços** para filtrar e acessar diretamente as incidências de **Membros Superiores (MMSS)**.
   * Clique nas **pernas** para filtrar e acessar diretamente as incidências de **Membros Inferiores (MMII)**.
   * Clique na **pelve** ou use as pílulas para navegar entre Bacia, Cintura Escapular e Tórax.
-* 📐 **Espessômetro Digital & Calculadora de Fatores de Exposição**:
-  * Cálculo dinâmico de **$kV$ (Fórmula de Biagio: $kV = 2e + C$)**.
-  * Cálculo ajustado de **$mAs$**, sugerindo corrente (mA) e tempo de exposição em segundos ($s$).
+* 📐 **Espessômetro Digital & Calculadora de Fatores de Exposição (Padrão Radiologia Brasil)**:
+  * Cálculo dinâmico de **$kV$ (Fórmula de Maron / Biagio: $kV = 2e + C + \Delta kV_{DFF}$)**.
+  * **Compensação de Distância**: acréscimo automático de **$+4\text{ kV}$ para cada $10\text{ cm}$ de DFF acima de $1\text{ m}$** (válido para todas as incidências, como Tórax PA a $180\text{ cm}$).
+  * Carga ($mAs$) canônica do protocolo radiográfico padrão.
   * Persistência da **Constante do Aparelho ($C$)** no navegador (`localStorage`).
-  * **Alerta Inteligente ALARA / Grade Bucky**: indicação de mesa direta ($e \le 10\text{ cm}$) vs grade antidifusora ($e > 10\text{ cm}$ ou $kV > 60$).
+  * **Alerta Inteligente ALARA / Grade Bucky**: indicação de mesa direta ($e \le 10\text{ cm}$) vs grade antidifusora ($e > 10\text{ cm}$ ou $kV > 60$) conforme a RDC 611/2022 da ANVISA.
 * 📋 **39 Protocolos Radiográficos Canônicos (Bontrager 10ª Edição)**:
   * Atlas fotográfico de posicionamento com indicação precisa do Raio Central (RC) e radiografia de controle.
   * Raio central (ponto anatômico e angulação), posicionamento do paciente, DFF, receptor de imagem e critérios de qualidade radiográfica.
